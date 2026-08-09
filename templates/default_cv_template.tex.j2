@@ -1,0 +1,109 @@
+\documentclass[10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage[left=1.27cm,top=1.27cm,right=1.27cm,bottom=1.27cm]{geometry}
+
+\setlength{\parindent}{0pt}
+<% if spacing.itemize_leftmargin %>\setlist[itemize]{leftmargin=<< spacing.itemize_leftmargin >>, topsep=0pt, itemsep=0pt, parsep=0pt}
+<% endif %>
+<% if spacing.linespread %>\linespread{<< spacing.linespread >>}
+<% endif %>
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=blue,
+}
+
+% -- Helpers ------------------------------------------------------------------
+\newcommand{\entry}[4]{
+  \textbf{#1} \hfill #2 \\
+  \textit{#3} \hfill \textit{#4}
+}
+\newcommand{\projentry}[3]{
+  \textbf{#1} \hfill \href{#2}{\texttt{\small GitHub}} \\
+  \textit{#3}
+}
+
+\begin{document}
+
+% -- HEADER -------------------------------------------------------------------
+\begin{center}
+    \textbf{\Large << person.name >>} \\ \vspace{2pt}
+    {\small << tagline >>} \\[4pt]
+    << person.location >> \textbullet\
+    \href{mailto:<< person.email >>}{<< person.email >>} \textbullet\
+    << person.phone >> \\
+    \href{<< person.linkedin_url >>}{<< person.linkedin_label >>} \textbullet\
+    \href{<< person.github_url >>}{<< person.github_label >>}
+\end{center}
+
+\vspace{<< spacing.hrule_vspace_1 >>}\hrule\vspace{<< spacing.hrule_vspace_2 >>}
+
+% -- SUMMARY --------------------------------------------------------------------
+<< summary >>
+
+\vspace{<< spacing.hrule_vspace_1 >>}\hrule\vspace{<< spacing.hrule_vspace_2 >>}
+
+% -- EDUCATION ------------------------------------------------------------------
+\textbf{\large EDUCATION}\vspace{4pt}
+
+<% for edu in education %>
+\entry{<< edu.institution >>}{<< edu.location >>}
+      {<< edu.degree >>}{<< edu.graduation >>}
+\textbf{GPA: << edu.gpa >>} \\
+<% if edu.coursework %>\textit{Relevant Coursework:} << edu.coursework | join(", ") >>.
+<% endif %>
+<% endfor %>
+
+\vspace{<< spacing.section_vspace >>}
+
+% -- SKILLS -----------------------------------------------------------------
+\textbf{\large SKILLS}\vspace{4pt}
+
+\begin{itemize}[noitemsep, topsep=0pt]
+<% for group in skill_groups %>
+    \item \textbf{<< group.label >>:} << group.skills | join(", ") >>.
+<% endfor %>
+\end{itemize}
+
+\vspace{<< spacing.section_vspace >>}
+
+% -- EXPERIENCE -----------------------------------------------------------------
+\textbf{\large EXPERIENCE}\vspace{4pt}
+
+<% for job in experience %>
+\entry{<< job.company >>}{<< job.location >>}
+      {<< job.title >>}{<< job.dates >>}
+\begin{itemize}[noitemsep, topsep=0pt]
+<% for bullet in job.bullets %>
+    \item << bullet >>
+<% endfor %>
+\end{itemize}
+<% if not loop.last %>
+\vspace{<< spacing.section_vspace >>}
+<% endif %>
+<% endfor %>
+
+\vspace{<< spacing.section_vspace >>}
+
+% -- PROJECTS ------------------------------------------------------------------
+\textbf{\large PROJECTS}\vspace{4pt}
+
+<% for proj in projects %>
+\projentry{<< proj.title >>}
+          {<< proj.github >>}
+          {<< proj.subtitle >> \hfill \small\texttt{<< proj.stack >>}}
+\begin{itemize}[noitemsep, topsep=0pt]
+<% for bullet in proj.bullets %>
+    \item << bullet >>
+<% endfor %>
+\end{itemize}
+<% if not loop.last %>\vspace{<< spacing.project_vspace >>}
+<% endif %>
+<% endfor %>
+
+\end{document}

@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# LaTeX build byproducts (in case anyone points CV_OUTPUT_DIR inside this repo by mistake)
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Personal CV data should never live in this repo
+cv_facts.yaml
+!examples/cv_facts.example.yaml
+
+# OS
+.DS_Store

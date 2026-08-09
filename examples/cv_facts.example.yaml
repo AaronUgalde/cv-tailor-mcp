@@ -1,0 +1,105 @@
+# Example cv_facts.yaml -- copy this somewhere private, rename it, fill in
+# your own real information, and point CV_FACTS_PATH at it. Never fabricate:
+# only put things here that are actually true. Tags are entirely up to you --
+# use whatever words match the job families you apply to.
+#
+# Every "text" field under bullets/items is inserted into the LaTeX template
+# as-is, so escape LaTeX special characters yourself (\%, \&, \_, \#) and use
+# \textbf{...} where you want bold.
+
+schema_version: 1
+
+person:
+  name: "Jane Doe"
+  location: "Austin, TX"
+  email: "jane.doe@example.com"
+  phone: "+1 512 555 0100"
+  linkedin_url: "https://www.linkedin.com/in/janedoe"
+  linkedin_label: "LinkedIn: /in/janedoe"
+  github_url: "https://github.com/janedoe"
+  github_label: "GitHub: janedoe"
+
+education:
+  - id: edu_utaustin
+    institution: "University of Texas at Austin"
+    location: "Austin, TX"
+    degree: "B.S. in Computer Science"
+    graduation: "Expected Graduation: May 2027"
+    gpa: "3.8 / 4.0"
+    coursework: ["Data Structures", "Distributed Systems", "Machine Learning", "Databases"]
+    tags: [core]
+
+experience:
+  - id: acme_backend_intern
+    company: "Acme Cloud"
+    location: "Remote"
+    title: "Backend Engineering Intern"
+    dates: "Jun 2025 -- Aug 2025"
+    tags: [backend, cloud, dataeng]
+    bullets:
+      - id: acme_api_bullet
+        text: "Built a \\textbf{REST API} in \\textbf{Go} handling 2M+ requests/day, cutting P95 latency from 400ms to \\textbf{80ms} via query batching and Redis caching."
+        tags: [backend]
+      - id: acme_pipeline_bullet
+        text: "Designed an \\textbf{ETL pipeline} (Airflow, BigQuery) that consolidated 5 upstream data sources into a single nightly reporting table used by 3 internal teams."
+        tags: [dataeng, cloud]
+      - id: acme_oncall_bullet
+        text: "Added structured logging and \\textbf{Datadog} dashboards for a previously unmonitored service, cutting mean incident-detection time from 45 min to \\textbf{6 min}."
+        tags: [cloud, ops]
+
+  - id: campus_ml_ra
+    company: "UT Austin -- Applied ML Lab"
+    location: "Austin, TX"
+    title: "Undergraduate Research Assistant"
+    dates: "Jan 2025 -- Present"
+    tags: [ml, research]
+    bullets:
+      - id: ra_model_bullet
+        text: "Trained and evaluated \\textbf{PyTorch} classification models on a 50k-sample dataset, improving F1 from 0.71 to \\textbf{0.86} via class-balanced sampling."
+        tags: [ml]
+      - id: ra_paper_bullet
+        text: "Co-authored a workshop paper on evaluation methodology; built the reproducible experiment pipeline (Python, Weights \\& Biases) used across the lab."
+        tags: [ml, research]
+
+projects:
+  - id: proj_taskflow
+    title: "Taskflow -- Realtime Kanban Board"
+    github: "https://github.com/janedoe/taskflow"
+    subtitle: "Full Stack Web App"
+    stack: "TypeScript · React · Node.js · PostgreSQL · WebSockets"
+    tags: [frontend, backend, fullstack]
+    bullets:
+      - id: taskflow_realtime_bullet
+        text: "Built realtime board sync across clients using \\textbf{WebSockets}, with optimistic UI updates and conflict resolution on the server."
+        tags: [frontend, backend]
+      - id: taskflow_auth_bullet
+        text: "Implemented \\textbf{JWT}-based auth with role-based access control and a \\textbf{PostgreSQL} schema for boards, cards, and permissions."
+        tags: [backend]
+
+  - id: proj_ragbot
+    title: "RAGBot -- Course Q\\&A Assistant"
+    github: "https://github.com/janedoe/ragbot"
+    subtitle: "Retrieval-Augmented Generation"
+    stack: "Python · FAISS · Sentence Transformers · FastAPI"
+    tags: [ml, llm, rag]
+    bullets:
+      - id: ragbot_pipeline_bullet
+        text: "Built a \\textbf{RAG pipeline} over course PDFs using \\textbf{FAISS} vector search and sentence-transformer embeddings, exposed via a \\textbf{FastAPI} endpoint."
+        tags: [rag, llm]
+      - id: ragbot_eval_bullet
+        text: "Evaluated answer quality against a 100-question golden set, iterating on chunk size to raise exact-match accuracy from 61\\% to \\textbf{79\\%}."
+        tags: [llm, eval]
+
+skill_groups:
+  - id: languages
+    label: "Languages"
+    skills: ["Python", "TypeScript", "Go", "SQL", "Bash"]
+    tags: [core]
+  - id: backend_cloud
+    label: "Backend \\& Cloud"
+    skills: ["FastAPI", "Node.js", "PostgreSQL", "Redis", "Docker", "Airflow", "BigQuery"]
+    tags: [backend, cloud, dataeng]
+  - id: ml_llm
+    label: "ML \\& LLM"
+    skills: ["PyTorch", "scikit-learn", "FAISS", "Sentence Transformers", "RAG", "prompt evaluation"]
+    tags: [ml, llm, rag]
