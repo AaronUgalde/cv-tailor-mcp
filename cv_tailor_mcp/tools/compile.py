@@ -1,10 +1,4 @@
-"""compile_cv: run pdflatex and report back a compact, cheap-to-read result.
-
-Deliberately does NOT shell out to ghostscript/pdftotext to "see" the PDF --
-pdflatex's own log always prints an "Output written on ... (N page(s), ...)"
-line on success, which is a single deterministic regex away from a page
-count. Errors are reported as a short excerpt, never the full log.
-"""
+"""Compile a rendered CV with pdflatex and return a compact result."""
 
 from __future__ import annotations
 
@@ -15,11 +9,22 @@ from typing import Any
 
 _PAGES_RE = re.compile(r"Output written on .*\((\d+) pages?,")
 _ERROR_RE = re.compile(r"^! (.+)$", re.MULTILINE)
-
 _AUX_SUFFIXES = (".aux", ".log", ".out", ".fls", ".fdb_latexmk", ".synctex.gz")
 
 
-def compile_cv(pdflatex_path: str, output_dir: Path, variant: str) -> dict[str, Any]:
+def compile_cv(
+    pdflatex_path: str | None, output_dir: Path, variant: str
+) -> dict[str, Any]:
+    if not pdflatex_path:
+        return {
+            "success": False,
+            "pages": None,
+            "first_error": (
+                "pdflatex is not installed or PDFLATEX_PATH is not set. "
+                "Rendering .tex files is still available."
+            ),
+        }
+
     tex_path = output_dir / f"cv_{variant}.tex"
     if not tex_path.is_file():
         return {
@@ -42,17 +47,16 @@ def compile_cv(pdflatex_path: str, output_dir: Path, variant: str) -> dict[str, 
 
     pages_match = _PAGES_RE.search(log)
     pages = int(pages_match.group(1)) if pages_match else None
-
     first_error = None
     if proc.returncode != 0 or pages is None:
         error_match = _ERROR_RE.search(log)
-        if error_match:
-            first_error = error_match.group(1).strip()[:300]
-        else:
-            first_error = log.strip()[-300:] or "pdflatex failed with no captured output"
+        first_error = (
+            error_match.group(1).strip()[:300]
+            if error_match
+            else log.strip()[-300:] or "pdflatex failed with no captured output"
+        )
 
     _cleanup(tex_path)
-
     return {
         "success": proc.returncode == 0 and pages is not None,
         "pages": pages,

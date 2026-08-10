@@ -1,12 +1,4 @@
-# Example cv_facts.yaml -- copy this somewhere private, rename it, fill in
-# your own real information, and point CV_FACTS_PATH at it. Never fabricate:
-# only put things here that are actually true. Tags are entirely up to you --
-# use whatever words match the job families you apply to.
-#
-# Every "text" field under bullets/items is inserted into the LaTeX template
-# as-is, so escape LaTeX special characters yourself (\%, \&, \_, \#) and use
-# \textbf{...} where you want bold.
-
+# Fictional starter data. Replace every value with facts that are true for you.
 schema_version: 1
 
 person:
@@ -41,12 +33,11 @@ experience:
         text: "Built a \\textbf{REST API} in \\textbf{Go} handling 2M+ requests/day, cutting P95 latency from 400ms to \\textbf{80ms} via query batching and Redis caching."
         tags: [backend]
       - id: acme_pipeline_bullet
-        text: "Designed an \\textbf{ETL pipeline} (Airflow, BigQuery) that consolidated 5 upstream data sources into a single nightly reporting table used by 3 internal teams."
+        text: "Designed an \\textbf{ETL pipeline} (Airflow, BigQuery) that consolidated 5 upstream data sources into a nightly reporting table used by 3 teams."
         tags: [dataeng, cloud]
       - id: acme_oncall_bullet
-        text: "Added structured logging and \\textbf{Datadog} dashboards for a previously unmonitored service, cutting mean incident-detection time from 45 min to \\textbf{6 min}."
+        text: "Added structured logging and \\textbf{Datadog} dashboards, cutting mean incident-detection time from 45 min to \\textbf{6 min}."
         tags: [cloud, ops]
-
   - id: campus_ml_ra
     company: "UT Austin -- Applied ML Lab"
     location: "Austin, TX"
@@ -55,10 +46,10 @@ experience:
     tags: [ml, research]
     bullets:
       - id: ra_model_bullet
-        text: "Trained and evaluated \\textbf{PyTorch} classification models on a 50k-sample dataset, improving F1 from 0.71 to \\textbf{0.86} via class-balanced sampling."
+        text: "Trained and evaluated \\textbf{PyTorch} models on 50k samples, improving F1 from 0.71 to \\textbf{0.86} via class-balanced sampling."
         tags: [ml]
       - id: ra_paper_bullet
-        text: "Co-authored a workshop paper on evaluation methodology; built the reproducible experiment pipeline (Python, Weights \\& Biases) used across the lab."
+        text: "Co-authored a workshop paper and built its reproducible experiment pipeline with Python and Weights \\& Biases."
         tags: [ml, research]
 
 projects:
@@ -70,12 +61,11 @@ projects:
     tags: [frontend, backend, fullstack]
     bullets:
       - id: taskflow_realtime_bullet
-        text: "Built realtime board sync across clients using \\textbf{WebSockets}, with optimistic UI updates and conflict resolution on the server."
+        text: "Built realtime board sync using \\textbf{WebSockets}, optimistic UI updates, and server-side conflict resolution."
         tags: [frontend, backend]
       - id: taskflow_auth_bullet
-        text: "Implemented \\textbf{JWT}-based auth with role-based access control and a \\textbf{PostgreSQL} schema for boards, cards, and permissions."
+        text: "Implemented \\textbf{JWT} authentication, role-based access control, and a \\textbf{PostgreSQL} permissions schema."
         tags: [backend]
-
   - id: proj_ragbot
     title: "RAGBot -- Course Q\\&A Assistant"
     github: "https://github.com/janedoe/ragbot"
@@ -84,10 +74,10 @@ projects:
     tags: [ml, llm, rag]
     bullets:
       - id: ragbot_pipeline_bullet
-        text: "Built a \\textbf{RAG pipeline} over course PDFs using \\textbf{FAISS} vector search and sentence-transformer embeddings, exposed via a \\textbf{FastAPI} endpoint."
+        text: "Built a \\textbf{RAG pipeline} over course PDFs using \\textbf{FAISS}, sentence-transformer embeddings, and \\textbf{FastAPI}."
         tags: [rag, llm]
       - id: ragbot_eval_bullet
-        text: "Evaluated answer quality against a 100-question golden set, iterating on chunk size to raise exact-match accuracy from 61\\% to \\textbf{79\\%}."
+        text: "Evaluated a 100-question golden set and raised exact-match accuracy from 61\\% to \\textbf{79\\%}."
         tags: [llm, eval]
 
 skill_groups:

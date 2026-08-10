@@ -1,18 +1,12 @@
-"""Environment-driven configuration for cv-tailor-mcp.
-
-This server ships with no personal data or paths baked in. Every user
-(including the author) points it at their own files via environment
-variables set in their MCP client config (.mcp.json / .cursor/mcp.json).
-"""
+"""Environment-driven configuration for cv-tailor-mcp."""
 
 from __future__ import annotations
 
 import os
 import shutil
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
-
-_DEFAULT_TEMPLATE = Path(__file__).parent / "templates" / "default_cv_template.tex.j2"
 
 
 class ConfigError(RuntimeError):
@@ -24,7 +18,15 @@ class Config:
     facts_path: Path
     output_dir: Path
     template_path: Path
-    pdflatex_path: str
+    pdflatex_path: str | None
+
+
+def _bundled_template() -> Path:
+    resource = files("cv_tailor_mcp").joinpath(
+        "templates", "default_cv_template.tex.j2"
+    )
+    # pip, pipx, and uv install wheels as unpacked directories.
+    return Path(str(resource))
 
 
 def load_config() -> Config:
@@ -33,13 +35,13 @@ def load_config() -> Config:
 
     if not facts_path_raw:
         raise ConfigError(
-            "CV_FACTS_PATH is not set. Point it at your own cv_facts.yaml "
-            "(see examples/cv_facts.example.yaml for the format)."
+            "CV_FACTS_PATH is not set. Run 'cv-tailor-mcp init' or point it "
+            "at your own cv_facts.yaml."
         )
     if not output_dir_raw:
         raise ConfigError(
-            "CV_OUTPUT_DIR is not set. Point it at the folder where you want "
-            "tailored .tex/.pdf files written."
+            "CV_OUTPUT_DIR is not set. Run 'cv-tailor-mcp init' or point it "
+            "at the folder where generated CVs should be written."
         )
 
     facts_path = Path(facts_path_raw).expanduser().resolve()
@@ -52,21 +54,16 @@ def load_config() -> Config:
 
     template_path_raw = os.environ.get("CV_TEMPLATE_PATH")
     template_path = (
-        Path(template_path_raw).expanduser().resolve() if template_path_raw else _DEFAULT_TEMPLATE
+        Path(template_path_raw).expanduser().resolve()
+        if template_path_raw
+        else _bundled_template()
     )
     if not template_path.is_file():
         raise ConfigError(f"CV_TEMPLATE_PATH does not point to a file: {template_path}")
-
-    pdflatex_path = os.environ.get("PDFLATEX_PATH") or shutil.which("pdflatex")
-    if not pdflatex_path:
-        raise ConfigError(
-            "Could not find pdflatex. Install a LaTeX distribution, or set "
-            "PDFLATEX_PATH explicitly if it's installed somewhere not on PATH."
-        )
 
     return Config(
         facts_path=facts_path,
         output_dir=output_dir,
         template_path=template_path,
-        pdflatex_path=pdflatex_path,
+        pdflatex_path=os.environ.get("PDFLATEX_PATH") or shutil.which("pdflatex"),
     )

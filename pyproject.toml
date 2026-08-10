@@ -1,25 +1,42 @@
 [project]
 name = "cv-tailor-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server that tailors a LaTeX one-page CV to a job posting without burning tokens on boilerplate or compile-log babysitting."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
+authors = [{ name = "Aarón Ugalde Téllez" }]
+keywords = ["mcp", "cv", "resume", "latex", "cursor"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
 dependencies = [
-    "mcp>=1.0",  # server.py handles both the pre- and post-2.0 (FastMCP -> MCPServer rename) API location
+    "mcp>=1.0",  # server supports both the pre- and post-2.0 API location
     "jinja2>=3.1",
     "pyyaml>=6.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/AaronUgalde/cv-tailor-mcp"
+Repository = "https://github.com/AaronUgalde/cv-tailor-mcp"
+Issues = "https://github.com/AaronUgalde/cv-tailor-mcp/issues"
+
 [project.scripts]
-cv-tailor-mcp = "server:main"
+cv-tailor-mcp = "cv_tailor_mcp.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-py-modules = ["server", "config"]
-
 [tool.setuptools.packages.find]
-include = ["tools*"]
+include = ["cv_tailor_mcp*"]
+
+[tool.setuptools.package-data]
+cv_tailor_mcp = ["templates/*.j2", "examples/*.yaml"]

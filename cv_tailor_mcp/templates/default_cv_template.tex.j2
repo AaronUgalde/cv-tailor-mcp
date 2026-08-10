@@ -18,7 +18,6 @@
     urlcolor=blue,
 }
 
-% -- Helpers ------------------------------------------------------------------
 \newcommand{\entry}[4]{
   \textbf{#1} \hfill #2 \\
   \textit{#3} \hfill \textit{#4}
@@ -30,7 +29,6 @@
 
 \begin{document}
 
-% -- HEADER -------------------------------------------------------------------
 \begin{center}
     \textbf{\Large << person.name >>} \\ \vspace{2pt}
     {\small << tagline >>} \\[4pt]
@@ -42,15 +40,10 @@
 \end{center}
 
 \vspace{<< spacing.hrule_vspace_1 >>}\hrule\vspace{<< spacing.hrule_vspace_2 >>}
-
-% -- SUMMARY --------------------------------------------------------------------
 << summary >>
-
 \vspace{<< spacing.hrule_vspace_1 >>}\hrule\vspace{<< spacing.hrule_vspace_2 >>}
 
-% -- EDUCATION ------------------------------------------------------------------
 \textbf{\large EDUCATION}\vspace{4pt}
-
 <% for edu in education %>
 \entry{<< edu.institution >>}{<< edu.location >>}
       {<< edu.degree >>}{<< edu.graduation >>}
@@ -60,10 +53,7 @@
 <% endfor %>
 
 \vspace{<< spacing.section_vspace >>}
-
-% -- SKILLS -----------------------------------------------------------------
 \textbf{\large SKILLS}\vspace{4pt}
-
 \begin{itemize}[noitemsep, topsep=0pt]
 <% for group in skill_groups %>
     \item \textbf{<< group.label >>:} << group.skills | join(", ") >>.
@@ -71,10 +61,7 @@
 \end{itemize}
 
 \vspace{<< spacing.section_vspace >>}
-
-% -- EXPERIENCE -----------------------------------------------------------------
 \textbf{\large EXPERIENCE}\vspace{4pt}
-
 <% for job in experience %>
 \entry{<< job.company >>}{<< job.location >>}
       {<< job.title >>}{<< job.dates >>}
@@ -89,10 +76,7 @@
 <% endfor %>
 
 \vspace{<< spacing.section_vspace >>}
-
-% -- PROJECTS ------------------------------------------------------------------
 \textbf{\large PROJECTS}\vspace{4pt}
-
 <% for proj in projects %>
 \projentry{<< proj.title >>}
           {<< proj.github >>}

@@ -1,7 +1,7 @@
 # `cv_facts.yaml` schema
 
 This is the contract between your data (`cv_facts.yaml`), the `get_facts`/`render_cv`
-tools, and the LaTeX template. See [`examples/cv_facts.example.yaml`](../examples/cv_facts.example.yaml)
+tools, and the LaTeX template. See [`cv_facts.example.yaml`](../cv_tailor_mcp/examples/cv_facts.example.yaml)
 for a complete, working (fictional) example.
 
 `schema_version: 1` is the only version today. If this schema ever changes in
@@ -79,6 +79,8 @@ skill_group_ids: ["languages", "backend_cloud"]
 experience:
   - id: acme_backend_intern
     bullet_ids: [acme_api_bullet, acme_pipeline_bullet]
+    bullet_overrides:
+      acme_api_bullet: "Tailored LaTeX-ready wording for this CV only."
     extra_bullets: ["Optional short custom bullet, written fresh, LaTeX-ready."]
 projects:
   - id: proj_taskflow
@@ -89,6 +91,11 @@ spacing_profile: "default"       # "default" | "compact" | "tight"
 Every `*_id`/`*_ids` value is validated against `cv_facts.yaml` before anything
 is written. An unknown id returns an error -- `render_cv` will never invent a
 bullet that isn't in your facts file.
+
+`bullet_overrides` maps selected bullet ids to replacement LaTeX-ready text.
+The replacement is used only in the generated CV; `cv_facts.yaml` is never
+modified. An override must reference an id in the same entry's `bullet_ids`.
+Use `extra_bullets` for a new one-off bullet that has no source id.
 
 ### `spacing_profile`
 
