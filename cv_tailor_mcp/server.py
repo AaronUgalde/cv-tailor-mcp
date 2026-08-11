@@ -12,12 +12,14 @@ except ImportError:
 
 from cv_tailor_mcp.config import ConfigError, load_config
 from cv_tailor_mcp.tools.compile import compile_cv as _compile_cv
+from cv_tailor_mcp.tools.compile import render_and_compile as _render_and_compile
 from cv_tailor_mcp.tools.facts import get_facts as _get_facts
 from cv_tailor_mcp.tools.facts import list_tags as _list_tags
 from cv_tailor_mcp.tools.facts import list_variants as _list_variants
 from cv_tailor_mcp.tools.facts import load_facts
 from cv_tailor_mcp.tools.render import RenderError
 from cv_tailor_mcp.tools.render import render_cv as _render_cv
+from cv_tailor_mcp.models import RenderCVRequest
 
 mcp = FastMCP("cv-tailor")
 
@@ -64,25 +66,27 @@ def list_variants() -> dict[str, Any]:
 
 
 @mcp.tool()
-def render_cv(payload: dict[str, Any]) -> dict[str, Any]:
+def render_cv(request: RenderCVRequest) -> dict[str, Any]:
     """Render a tailored one-page LaTeX CV from validated fact ids.
 
-    payload:
+    request:
       variant: str
       tagline: str
       summary: str
-      education_ids: [str]?
+      education: [{id, header_override?}]? (or legacy education_ids)
       skill_group_ids: [str]
-      experience: [{id, bullet_ids, bullet_overrides?, extra_bullets?}]
-      projects: [{id, bullet_ids, bullet_overrides?, extra_bullets?}]
-      spacing_profile: "default" | "compact" | "tight"
+      experience: [{id, bullet_ids, bullet_overrides?, extra_bullets?,
+                    header_override?}]
+      projects: [{id, bullet_ids, bullet_overrides?, extra_bullets?,
+                  header_override?}]
+      spacing_profile: "auto" | "default" | "compact" | "tight"
 
-    bullet_overrides changes selected wording only in this generated CV.
-    It never modifies cv_facts.yaml.
+    Plain request text is escaped for LaTeX. All overrides affect only the
+    generated CV and never modify cv_facts.yaml.
     """
     try:
         return _render_cv(
-            _facts(), _config.template_path, _config.output_dir, payload
+            _facts(), _config.template_path, _config.output_dir, request
         )
     except RenderError as exc:
         return {"error": str(exc)}
@@ -92,6 +96,23 @@ def render_cv(payload: dict[str, Any]) -> dict[str, Any]:
 def compile_cv(variant: str) -> dict[str, Any]:
     """Compile cv_<variant>.tex and return success, page count, and first error."""
     return _compile_cv(_config.pdflatex_path, _config.output_dir, variant)
+
+
+@mcp.tool()
+def render_and_compile(request: RenderCVRequest) -> dict[str, Any]:
+    """Render and validate a one-page PDF, tightening spacing automatically.
+
+    Plain request strings are LaTeX-escaped. To intentionally provide raw
+    LaTeX, pass a structured value such as {"latex": "\\textbf{word}"}.
+    With spacing_profile="auto", default, compact, then tight are attempted.
+    """
+    return _render_and_compile(
+        request,
+        _facts(),
+        _config.template_path,
+        _config.output_dir,
+        _config.pdflatex_path,
+    )
 
 
 def main() -> None:

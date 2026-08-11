@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from pydantic import ValidationError
 
+from cv_tailor_mcp.models import RawLatex, RenderCVRequest
 from cv_tailor_mcp.tools.facts import VARIANTS_INDEX_FILENAME
 
 SPACING_PROFILES: dict[str, dict[str, Any]] = {
@@ -42,6 +45,33 @@ class RenderError(ValueError):
     """Raised when a render payload references invalid or missing facts."""
 
 
+_LATEX_ESCAPES = {
+    "\\": r"\textbackslash{}",
+    "{": r"\{",
+    "}": r"\}",
+    "$": r"\$",
+    "&": r"\&",
+    "#": r"\#",
+    "^": r"\textasciicircum{}",
+    "_": r"\_",
+    "%": r"\%",
+    "~": r"\textasciitilde{}",
+}
+
+
+def escape_latex(value: str) -> str:
+    """Escape a plain string for safe insertion into LaTeX."""
+    return "".join(_LATEX_ESCAPES.get(char, char) for char in value)
+
+
+def _new_text(value: Any) -> str:
+    if isinstance(value, RawLatex):
+        return value.latex
+    if isinstance(value, dict) and set(value) == {"latex"}:
+        return str(value["latex"])
+    return escape_latex(str(value))
+
+
 def _index_by_id(entries: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {entry["id"]: entry for entry in entries}
 
@@ -73,15 +103,30 @@ def _resolve_bullets(
                 f"Unknown bullet_id '{bullet_id}' for '{entry_label}'. "
                 f"Available: {sorted(bullets_by_id)}"
             )
+        is_override = bullet_id in overrides
         text = overrides.get(bullet_id, bullets_by_id[bullet_id]["text"])
         if not isinstance(text, str) or not text.strip():
-            raise RenderError(
-                f"Bullet text override for '{bullet_id}' on '{entry_label}' "
-                "must be non-empty"
-            )
-        resolved.append(text)
-    resolved.extend(extra_bullets or [])
+            if not isinstance(text, (RawLatex, dict)):
+                raise RenderError(
+                    f"Bullet text override for '{bullet_id}' on '{entry_label}' "
+                    "must be non-empty"
+                )
+        resolved.append(_new_text(text) if is_override else text)
+    resolved.extend(_new_text(text) for text in (extra_bullets or []))
     return resolved
+
+
+def _apply_header_override(
+    entry: dict[str, Any], override: dict[str, Any] | None
+) -> dict[str, Any]:
+    result = deepcopy(entry)
+    for key, value in (override or {}).items():
+        if value is not None:
+            if isinstance(value, list):
+                result[key] = [_new_text(item) for item in value]
+            else:
+                result[key] = _new_text(value)
+    return result
 
 
 def _resolve_experience(
@@ -95,7 +140,7 @@ def _resolve_experience(
             raise RenderError(
                 f"Unknown experience id '{entry_id}'. Available: {sorted(by_id)}"
             )
-        job = by_id[entry_id]
+        job = _apply_header_override(by_id[entry_id], selection.get("header_override"))
         resolved.append(
             {
                 "company": job["company"],
@@ -125,7 +170,9 @@ def _resolve_projects(
             raise RenderError(
                 f"Unknown project id '{entry_id}'. Available: {sorted(by_id)}"
             )
-        project = by_id[entry_id]
+        project = _apply_header_override(
+            by_id[entry_id], selection.get("header_override")
+        )
         resolved.append(
             {
                 "title": project["title"],
@@ -160,19 +207,27 @@ def _resolve_skill_groups(
 
 
 def _resolve_education(
-    facts: dict[str, Any], education_ids: list[str] | None
+    facts: dict[str, Any],
+    education_ids: list[str] | None,
+    selections: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     all_education = facts.get("education", [])
+    if selections is not None:
+        education_ids = [selection["id"] for selection in selections]
     if not education_ids:
-        return all_education
+        return deepcopy(all_education)
     by_id = _index_by_id(all_education)
     resolved = []
+    overrides = {
+        selection["id"]: selection.get("header_override")
+        for selection in (selections or [])
+    }
     for entry_id in education_ids:
         if entry_id not in by_id:
             raise RenderError(
                 f"Unknown education id '{entry_id}'. Available: {sorted(by_id)}"
             )
-        resolved.append(by_id[entry_id])
+        resolved.append(_apply_header_override(by_id[entry_id], overrides.get(entry_id)))
     return resolved
 
 
@@ -199,15 +254,21 @@ def render_cv(
     facts: dict[str, Any],
     template_path: Path,
     output_dir: Path,
-    payload: dict[str, Any],
+    payload: dict[str, Any] | RenderCVRequest,
 ) -> dict[str, Any]:
-    variant = payload.get("variant")
-    if not variant or not variant.replace("_", "").replace("-", "").isalnum():
-        raise RenderError(
-            "payload.variant is required and must be a simple slug "
-            "(letters/digits/-/_)"
+    try:
+        request = (
+            payload
+            if isinstance(payload, RenderCVRequest)
+            else RenderCVRequest.model_validate(payload)
         )
+    except ValidationError as exc:
+        raise RenderError(str(exc)) from exc
+    payload = request.model_dump(exclude_none=True)
+    variant = request.variant
     spacing_profile = payload.get("spacing_profile", "default")
+    if spacing_profile == "auto":
+        spacing_profile = "default"
     if spacing_profile not in SPACING_PROFILES:
         raise RenderError(
             f"Unknown spacing_profile '{spacing_profile}'. "
@@ -216,9 +277,11 @@ def render_cv(
 
     context = {
         "person": _person_context(facts.get("person", {})),
-        "tagline": payload.get("tagline", ""),
-        "summary": payload.get("summary", ""),
-        "education": _resolve_education(facts, payload.get("education_ids")),
+        "tagline": _new_text(request.tagline),
+        "summary": _new_text(request.summary),
+        "education": _resolve_education(
+            facts, payload.get("education_ids"), payload.get("education")
+        ),
         "skill_groups": _resolve_skill_groups(
             facts, payload.get("skill_group_ids", [])
         ),
@@ -245,7 +308,7 @@ def render_cv(
 
     tags_used = _tags_used(facts, payload)
     _update_variants_index(
-        output_dir, variant, payload.get("tagline", ""), tags_used
+        output_dir, variant, _new_text(request.tagline), tags_used
     )
     return {
         "tex_path": str(tex_path),

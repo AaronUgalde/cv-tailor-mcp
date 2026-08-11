@@ -31,3 +31,5 @@ jobs:
       - run: python -m twine check dist/*
       - run: python -m pip install dist/*.whl
       - run: cv-tailor-mcp init --no-cursor --facts-path /tmp/facts.yaml --output-dir /tmp/cvs
+      - run: cv-tailor-mcp configure --client all --facts-path /tmp/facts.yaml --output-dir /tmp/cvs --cursor-config /tmp/cursor-mcp.json --claude-config /tmp/claude-mcp.json --force-config
+      - run: python -c "from cv_tailor_mcp.models import RenderCVRequest; print(RenderCVRequest.model_json_schema())"

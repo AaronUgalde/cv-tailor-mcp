@@ -32,12 +32,13 @@ Instead of:
 | `list_tags` | Discover the tags in your `cv_facts.yaml` |
 | `get_facts(tags=[...])` | Get only the relevant slice of your experience/projects/skills |
 | `list_variants` | See CVs you've already generated (tagline, tags) without re-reading each file |
-| `render_cv(payload)` | Generate `cv_<variant>.tex` from ids, with optional per-CV bullet rewrites that never modify `cv_facts.yaml` |
+| `render_cv(request)` | Generate `cv_<variant>.tex` from typed selections and temporary overrides |
 | `compile_cv(variant)` | Run `pdflatex`, get back `{success, pages, first_error}`, auto-cleans `.aux`/`.log`/etc. |
+| `render_and_compile(request)` | Render, auto-fit to one page, compile, and validate the PDF in one call |
 
-There's no automatic "shrink until it fits one page" tool in v1 -- if
-`compile_cv` reports 2 pages, call `render_cv` again with
-`spacing_profile: "compact"` or `"tight"` (see [`docs/SCHEMA.md`](docs/SCHEMA.md)).
+`render_and_compile` tries `default`, `compact`, and `tight` spacing when
+`spacing_profile` is `auto`, then returns paths, page count, the selected
+profile, and structured diagnostics.
 
 ## Install
 
@@ -59,15 +60,14 @@ The setup script:
 4. Safely adds `cv-tailor` to `~/.cursor/mcp.json`, preserving other servers.
 
 It never replaces an existing facts file or `cv-tailor` MCP entry unless you
-explicitly pass `--force`.
+explicitly choose the corresponding `--force-facts` or `--force-config` flag.
 
 Next, replace the fictional information in `~/.cv-tailor/cv_facts.yaml`,
 restart Cursor, and ask it to call `list_tags`.
 
 ### Install as a user command
 
-The project is packaged for PyPI. After publishing it, users can install it
-as an isolated command with:
+Install the published PyPI package as an isolated command with:
 
 ```bash
 uv tool install cv-tailor-mcp
@@ -81,8 +81,17 @@ Useful setup options:
 ```bash
 cv-tailor-mcp init --no-cursor
 cv-tailor-mcp init --facts-path ~/private-cv/facts.yaml --output-dir ~/CVs
+cv-tailor-mcp init --force-config       # never overwrites facts
+cv-tailor-mcp init --force-facts        # explicit facts reset
+cv-tailor-mcp configure --client all --facts-path ~/private-cv/facts.yaml --output-dir ~/CVs
+cv-tailor-mcp configure --client all --project-dir ~/my-cv --force-config
 cv-tailor-mcp doctor
 ```
+
+`configure` updates or migrates Cursor and Claude MCP entries without creating
+or changing CV facts. Existing configuration files are backed up before a
+write, and unrelated MCP servers and custom environment values are preserved.
+Use `--cursor-config` or `--claude-config` for non-default locations.
 
 `cv-tailor-mcp serve` starts the stdio server and is normally invoked by
 Cursor rather than run manually.
@@ -113,24 +122,32 @@ Cursor's `mcp.json`. The transport is standard MCP over stdio.
 > get_facts(tags=["backend", "cloud"])
 {... only the entries/bullets tagged backend or cloud ...}
 
-> render_cv({
+> render_and_compile({
     "variant": "acme",
-    "tagline": "Backend Engineering Intern Candidate",
-    "summary": "...",
+    "tagline": "Backend Engineering Intern Candidate & Cloud",
+    "summary": "Plain text is escaped safely by default.",
+    "education": [{
+      "id": "edu_utaustin",
+      "header_override": {"graduation": "Expected Graduation: December 2027"}
+    }],
     "skill_group_ids": ["languages", "backend_cloud"],
     "experience": [{
       "id": "acme_backend_intern",
       "bullet_ids": ["acme_api_bullet", "acme_pipeline_bullet"],
       "bullet_overrides": {
-        "acme_api_bullet": "Tailored, LaTeX-ready wording for this CV only."
-      }
+        "acme_api_bullet": "Tailored plain-text wording with 25% improvement."
+      },
+      "extra_bullets": [{"latex": "Explicit raw \\textbf{LaTeX} opt-in."}]
     }],
-    "projects": [{"id": "proj_taskflow", "bullet_ids": ["taskflow_realtime_bullet"]}]
+    "projects": [{
+      "id": "proj_taskflow",
+      "bullet_ids": ["taskflow_realtime_bullet"],
+      "header_override": {"subtitle": "Distributed Systems Project"}
+    }],
+    "spacing_profile": "auto"
   })
-{"tex_path": ".../cv_acme.tex", "line_count": 118, "spacing_profile": "default"}
-
-> compile_cv("acme")
-{"success": true, "pages": 1, "first_error": null}
+{"success": true, "tex_path": ".../cv_acme.tex", "pdf_path": ".../cv_acme.pdf",
+ "pages": 1, "spacing_profile": "default", "diagnostics": []}
 ```
 
 ## Bring your own template
@@ -143,16 +160,16 @@ point `CV_TEMPLATE_PATH` at it. It must accept the same context documented in
 [`cv_tailor_mcp/templates/default_cv_template.tex.j2`](cv_tailor_mcp/templates/default_cv_template.tex.j2)
 for a working reference.
 
-## Scope / non-goals for v1
+## Safety model
 
-- No auto-fit-to-one-page spacing tool -- three manual `spacing_profile`
-  presets instead (see above).
-- `cv_facts.yaml` remains the immutable source of truth from the MCP's
-  perspective. `render_cv` can tailor selected bullets through
-  `bullet_overrides`, but those rewrites only affect the generated CV.
-- `compile_cv` only confirms the page count pdflatex reports -- it doesn't
-  check whether the result *looks* good. Open the PDF yourself before you
-  send it anywhere.
+- `cv_facts.yaml` remains immutable from the MCP's perspective. Education,
+  experience, project, and bullet overrides exist only in the generated CV.
+- Existing YAML text remains trusted LaTeX for backward compatibility. New
+  request text is plain and escaped by default; raw LaTeX requires
+  `{"latex": "..."}`.
+- Output validation reports malformed commands, placeholders, missing
+  sections, page-count problems, and suspicious PDF whitespace. Always review
+  the final PDF before submitting it.
 
 ## License
 

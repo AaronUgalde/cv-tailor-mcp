@@ -1,6 +1,6 @@
 [project]
 name = "cv-tailor-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "MCP server that tailors a LaTeX one-page CV to a job posting without burning tokens on boilerplate or compile-log babysitting."
 readme = "README.md"
 license = "MIT"
@@ -20,6 +20,8 @@ classifiers = [
 dependencies = [
     "mcp>=1.0",  # server supports both the pre- and post-2.0 API location
     "jinja2>=3.1",
+    "pydantic>=2.13",
+    "pymupdf>=1.28",
     "pyyaml>=6.0",
 ]
 

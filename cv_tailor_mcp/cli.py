@@ -16,6 +16,7 @@ DEFAULT_DATA_DIR = Path.home() / ".cv-tailor"
 DEFAULT_FACTS_PATH = DEFAULT_DATA_DIR / "cv_facts.yaml"
 DEFAULT_OUTPUT_DIR = DEFAULT_DATA_DIR / "generated"
 DEFAULT_CURSOR_CONFIG = Path.home() / ".cursor" / "mcp.json"
+DEFAULT_CLAUDE_CONFIG = Path.home() / ".claude.json"
 
 
 def _executable_path() -> str:
@@ -46,18 +47,26 @@ def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
         raise
 
 
-def _load_cursor_config(path: Path) -> dict[str, Any]:
+def _load_json_config(path: Path, client: str) -> dict[str, Any]:
     if not path.exists():
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError(
-            f"Cursor MCP config is not valid JSON: {path} ({exc})"
+            f"{client.title()} MCP config is not valid JSON: {path} ({exc})"
         ) from exc
     if not isinstance(data, dict):
-        raise ValueError(f"Cursor MCP config must contain a JSON object: {path}")
+        raise ValueError(
+            f"{client.title()} MCP config must contain a JSON object: {path}"
+        )
     return data
+
+
+def _backup(path: Path) -> None:
+    """Keep one copy of the file as it existed before the latest update."""
+    if path.exists():
+        shutil.copy2(path, Path(f"{path}.bak"))
 
 
 def _create_facts_file(path: Path, force: bool) -> bool:
@@ -76,49 +85,105 @@ def _create_facts_file(path: Path, force: bool) -> bool:
     return True
 
 
-def _configure_cursor(
+def _is_legacy_entry(entry: Any) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    command = entry.get("command")
+    args = entry.get("args", [])
+    candidates = [command, *(args if isinstance(args, list) else [])]
+    return any(
+        isinstance(value, str) and Path(value).name == "server.py"
+        for value in candidates
+    )
+
+
+def _configure_client(
+    client: str,
     config_path: Path,
     facts_path: Path,
     output_dir: Path,
     force: bool,
 ) -> bool:
-    config = _load_cursor_config(config_path)
+    config = _load_json_config(config_path, client)
     servers = config.setdefault("mcpServers", {})
     if not isinstance(servers, dict):
         raise ValueError(
-            f"'mcpServers' must be a JSON object in Cursor config: {config_path}"
+            f"'mcpServers' must be a JSON object in {client.title()} config: "
+            f"{config_path}"
         )
-    if "cv-tailor" in servers and not force:
+    existing = servers.get("cv-tailor")
+    if existing is not None and not force and not _is_legacy_entry(existing):
         return False
 
-    env = {
+    entry = dict(existing) if isinstance(existing, dict) else {}
+    old_env = entry.get("env")
+    env = dict(old_env) if isinstance(old_env, dict) else {}
+    env.update({
         "CV_FACTS_PATH": str(facts_path),
         "CV_OUTPUT_DIR": str(output_dir),
-    }
+    })
     pdflatex = shutil.which("pdflatex")
     if pdflatex:
         env["PDFLATEX_PATH"] = pdflatex
-    servers["cv-tailor"] = {
-        "type": "stdio",
-        "command": _executable_path(),
-        "args": ["serve"],
-        "env": env,
-    }
+    entry.update(command=_executable_path(), args=["serve"], env=env)
+    if client == "cursor":
+        entry["type"] = "stdio"
+    else:
+        entry.pop("type", None)
+    servers["cv-tailor"] = entry
+    _backup(config_path)
     _atomic_write_json(config_path, config)
     return True
+
+
+def _config_paths(args: argparse.Namespace) -> dict[str, Path]:
+    project_dir = getattr(args, "project_dir", None)
+    if project_dir:
+        project = Path(project_dir).expanduser().resolve()
+        defaults = {
+            "cursor": project / ".cursor" / "mcp.json",
+            "claude": project / ".mcp.json",
+        }
+    else:
+        defaults = {
+            "cursor": DEFAULT_CURSOR_CONFIG,
+            "claude": DEFAULT_CLAUDE_CONFIG,
+        }
+    return {
+        "cursor": Path(getattr(args, "cursor_config", None) or defaults["cursor"])
+        .expanduser()
+        .resolve(),
+        "claude": Path(getattr(args, "claude_config", None) or defaults["claude"])
+        .expanduser()
+        .resolve(),
+    }
+
+
+def configure_command(args: argparse.Namespace) -> int:
+    facts_path = Path(args.facts_path).expanduser().resolve()
+    output_dir = Path(args.output_dir).expanduser().resolve()
+    paths = _config_paths(args)
+    clients = ("cursor", "claude") if args.client == "all" else (args.client,)
+    for client in clients:
+        changed = _configure_client(
+            client, paths[client], facts_path, output_dir, args.force_config
+        )
+        action = "Updated" if changed else "Kept existing"
+        print(f"{action} cv-tailor {client.title()} configuration: {paths[client]}")
+    return 0
 
 
 def init_command(args: argparse.Namespace) -> int:
     facts_path = Path(args.facts_path).expanduser().resolve()
     output_dir = Path(args.output_dir).expanduser().resolve()
-    cursor_config = Path(args.cursor_config).expanduser().resolve()
+    cursor_config = _config_paths(args)["cursor"]
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    facts_created = _create_facts_file(facts_path, args.force)
+    facts_created = _create_facts_file(facts_path, args.force_facts)
     cursor_changed = False
     if not args.no_cursor:
-        cursor_changed = _configure_cursor(
-            cursor_config, facts_path, output_dir, args.force
+        cursor_changed = _configure_client(
+            "cursor", cursor_config, facts_path, output_dir, args.force_config
         )
 
     print("cv-tailor-mcp is ready.")
@@ -160,6 +225,19 @@ def doctor_command(args: argparse.Namespace) -> int:
     return 0 if all(checks.values()) else 1
 
 
+class _RejectOldForce(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        parser.error(
+            "--force was removed; use --force-config and/or --force-facts"
+        )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cv-tailor-mcp",
@@ -171,10 +249,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     init_parser.add_argument("--facts-path", default=str(DEFAULT_FACTS_PATH))
     init_parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
-    init_parser.add_argument("--cursor-config", default=str(DEFAULT_CURSOR_CONFIG))
+    init_parser.add_argument("--cursor-config")
     init_parser.add_argument("--no-cursor", action="store_true")
-    init_parser.add_argument("--force", action="store_true")
+    init_parser.add_argument("--force-config", action="store_true")
+    init_parser.add_argument("--force-facts", action="store_true")
+    init_parser.add_argument(
+        "--force", nargs=0, action=_RejectOldForce, help=argparse.SUPPRESS
+    )
     init_parser.set_defaults(handler=init_command)
+
+    configure_parser = commands.add_parser(
+        "configure", help="Configure MCP clients without creating CV facts."
+    )
+    configure_parser.add_argument(
+        "--client", choices=("cursor", "claude", "all"), default="all"
+    )
+    configure_parser.add_argument("--cursor-config")
+    configure_parser.add_argument("--claude-config")
+    configure_parser.add_argument("--project-dir")
+    configure_parser.add_argument("--facts-path", default=str(DEFAULT_FACTS_PATH))
+    configure_parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    configure_parser.add_argument("--force-config", action="store_true")
+    configure_parser.set_defaults(handler=configure_command)
 
     doctor_parser = commands.add_parser("doctor", help="Check local dependencies.")
     doctor_parser.add_argument("--facts-path", default=str(DEFAULT_FACTS_PATH))

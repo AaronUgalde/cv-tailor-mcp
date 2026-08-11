@@ -68,43 +68,57 @@ carry tags; `get_facts(tags=[...])` matches if *either* the entry or any of
 its bullets has a matching tag, so a broadly-relevant experience entry can
 still surface a narrowly-relevant bullet.
 
-## `render_cv` payload contract
+## Typed render request
 
 ```yaml
 variant: "acme"                 # slug -> writes cv_acme.tex in CV_OUTPUT_DIR
-tagline: "Backend Engineer Intern Candidate · Cloud & Data"
-summary: "2-4 sentence LaTeX-ready prose."
-education_ids: ["edu_utaustin"] # optional, defaults to ALL education entries
+tagline: "Backend Engineer Intern Candidate · Cloud & Data" # plain text
+summary: "2-4 sentence plain prose; LaTeX characters are escaped."
+education:
+  - id: edu_utaustin
+    header_override:             # temporary; cv_facts.yaml is unchanged
+      graduation: "Expected Graduation: December 2027"
 skill_group_ids: ["languages", "backend_cloud"]
 experience:
   - id: acme_backend_intern
     bullet_ids: [acme_api_bullet, acme_pipeline_bullet]
     bullet_overrides:
-      acme_api_bullet: "Tailored LaTeX-ready wording for this CV only."
-    extra_bullets: ["Optional short custom bullet, written fresh, LaTeX-ready."]
+      acme_api_bullet: "Tailored plain text with 25% improvement."
+    extra_bullets:
+      - latex: "Explicit raw \\textbf{LaTeX} opt-in."
+    header_override:
+      title: "Backend Engineering Intern"
 projects:
   - id: proj_taskflow
     bullet_ids: [taskflow_realtime_bullet]
-spacing_profile: "default"       # "default" | "compact" | "tight"
+    header_override:
+      subtitle: "Distributed Systems Project"
+spacing_profile: "auto"          # auto | default | compact | tight
 ```
 
-Every `*_id`/`*_ids` value is validated against `cv_facts.yaml` before anything
-is written. An unknown id returns an error -- `render_cv` will never invent a
-bullet that isn't in your facts file.
+Every id is validated against `cv_facts.yaml`, unknown fields are rejected,
+and a bullet override must reference a selected bullet. Temporary header
+overrides support:
 
-`bullet_overrides` maps selected bullet ids to replacement LaTeX-ready text.
-The replacement is used only in the generated CV; `cv_facts.yaml` is never
-modified. An override must reference an id in the same entry's `bullet_ids`.
-Use `extra_bullets` for a new one-off bullet that has no source id.
+- education: `institution`, `location`, `degree`, `graduation`, `gpa`,
+  `coursework`;
+- experience: `company`, `location`, `title`, `dates`;
+- projects: `title`, `github`, `subtitle`, `stack`.
+
+Plain request strings are escaped for LaTeX automatically. Existing YAML
+strings remain trusted LaTeX. Use `{"latex": "..."}` only when a new value
+intentionally contains balanced raw LaTeX commands.
 
 ### `spacing_profile`
 
-There's no auto-fit-to-one-page tool in v1. If `compile_cv` reports more than
-1 page, call `render_cv` again with the next-tighter profile:
+`render_and_compile` defaults to `auto` and tries:
 
 1. `default` -- normal spacing (Aarón's original hand-tuned values)
 2. `compact` -- tighter `\vspace`, `\linespread{0.97}`, narrower itemize margins
 3. `tight` -- tightest preset before things start looking visibly cramped
 
-If `tight` still overflows, the actual fix is trimming content (fewer bullets,
-shorter wording), not spacing.
+The result includes `.tex` and PDF paths, page count, selected profile, and
+structured diagnostics. Validation detects unresolved template syntax,
+malformed LaTeX artifacts, control characters, placeholders, missing
+sections, multiple pages, and abnormal PDF whitespace. If `tight` still
+overflows, trim content rather than compressing it further.
